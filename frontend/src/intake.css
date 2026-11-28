@@ -1,0 +1,13 @@
+dialog { width: min(540px,calc(100% - 24px)); max-height: 90dvh; padding: clamp(16px,4vw,28px); border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgb(15 39 30 / 52%); }
+.intake-header, .intake-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+h2 { font-size: 24px; letter-spacing: -.04em; }
+.close { width: 36px; height: 36px; font-size: 24px; border: 1px solid var(--rule); border-radius: 5px; background: var(--paper); }
+fieldset { display: grid; grid-template-columns: 1fr 1fr; margin: 20px 0; padding: 0; border: 0; min-width: 0; gap: 14px; }
+label { min-width: 0; font-size: 13px; font-weight: 700; display: grid; gap: 5px; text-align: left; }
+.full { grid-column: 1 / -1; }
+input, select, textarea { width: 100%; min-width: 0; font-size: 16px; font-weight: 450; padding: 8px; color: var(--ink); background: white; border: 1px solid #8b9e92; border-radius: 4px; }
+textarea { resize: vertical; }
+p { font-size: 14px; line-height: 1.45; }
+.intake-actions { justify-content: flex-end; margin-top: 16px; }
+@media (max-width: 420px) { fieldset { grid-template-columns: 1fr; gap: 10px; } }

@@ -1,0 +1,29 @@
+<button type="button" class="primary-button" (click)="open()" [disabled]="!officeId()">New work order</button>
+<dialog #dialog aria-labelledby="intake-title" (cancel)="cancel($event)">
+  <form #form (submit)="submit($event)">
+    <div class="intake-header"><h2 id="intake-title">New work order</h2>
+      <button type="button" aria-label="Close new work order" class="close" (click)="dialog.close()" [disabled]="busy()">×</button>
+    </div>
+    <fieldset [disabled]="!!pending() || busy()">
+      <label class="full">Job title<input name="title" required autofocus autocomplete="off"></label>
+      <label>Site<input name="site" required autocomplete="off"></label>
+      <label>Area or city<input name="area" required autocomplete="off"></label>
+      <label class="full">Asset<input name="asset" required autocomplete="off"></label>
+      <label>Assign to<select name="assignee" required>
+        @for (name of technicians(); track name) { <option [value]="name">{{ name }}</option> }
+      </select></label>
+      <label>Priority<select name="priority"><option value="normal">Normal</option><option value="high">High</option><option value="low">Low</option></select></label>
+      <label class="full">Job brief<textarea name="description" required rows="3"></textarea></label>
+    </fieldset>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @else if (openedOffice() !== officeId()) { <p role="status">The office has changed. Close and reopen this form for the current office.</p> }
+    @else if (!online()) { <p role="status">Reconnect to create this work order.</p> }
+    @else if (pending() && !busy()) { <p role="status">This request is awaiting confirmation. Retrying will use the same ticket request.</p> }
+    <div class="intake-actions">
+      <button type="button" class="secondary-button" (click)="dialog.close()" [disabled]="busy()">Close</button>
+      <button type="submit" class="primary-button" [disabled]="busy() || storageBlocked() || !online() || openedOffice() !== officeId()">
+        {{ busy() ? 'Sending…' : pending() ? 'Retry creation' : 'Create work order' }}
+      </button>
+    </div>
+  </form>
+</dialog>

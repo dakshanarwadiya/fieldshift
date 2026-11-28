@@ -1,0 +1,193 @@
+<a class="skip-link" href="#workspace">Skip to work orders</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand" aria-label="Fieldshift">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Fieldshift</span>
+    </div>
+    <nav class="views" aria-label="Workspace view">
+      <button type="button" (click)="changeView('technician')" [disabled]="busy()" [attr.aria-pressed]="view() === 'technician'">
+        <span class="nav-glyph clipboard" aria-hidden="true"></span>Technician
+      </button>
+      <button type="button" (click)="changeView('dispatcher')" [disabled]="busy()" [attr.aria-pressed]="view() === 'dispatcher'">
+        <span class="nav-glyph board" aria-hidden="true"></span>Dispatcher
+      </button>
+    </nav>
+    <div class="top-status" [class.net-offline]="data().connection === 'offline' || data().connection === 'unavailable'" role="status">
+      <span class="status-dot"></span>{{ connection() }}
+    </div>
+  </div>
+</header>
+
+<main id="workspace" class="workspace" tabindex="-1">
+  <div class="page-title">
+    <div>
+      <div class="context"><span class="context-line"></span>
+        @if (view() === 'technician' && data().technicians.length) {
+          <label for="acting-tech">Technician</label><span aria-hidden="true">/</span>
+          <select id="acting-tech" aria-label="Acting technician" #acting (change)="changeTechnician(acting.value)" [disabled]="busy()">
+            @for (name of data().technicians; track name) {
+              <option [value]="name" [selected]="technician() === name">{{ name }}</option>
+            }
+          </select>
+        } @else { {{ view() === 'technician' ? 'Technician' : 'Dispatcher / Service operations' }} }
+      </div>
+      <h1>{{ view() === 'technician' ? 'My work orders' : 'Dispatch board' }}<span class="heading-dot" aria-hidden="true">.</span></h1>
+      @if (hostedDemo) {
+        <p class="demo-hint">Use fictional data. Tabs in this browser share your demo office for seven days.</p>
+      }
+    </div>
+    <div class="sync-tools">
+      @if (view() === 'dispatcher' && !data().legacyReview) {
+        <fieldshift-intake [technicians]="data().technicians" [officeId]="data().officeId" [online]="data().connection === 'online'" (created)="openCreated($event)" />
+      }
+      <span class="device-state"><i class="device" aria-hidden="true"></i>{{ !offlineSupported ? 'Offline access unavailable' : shellReady() && data().ready && data().officeId ? 'Available offline' : 'Preparing offline access' }}</span>
+      <button class="icon-button" type="button" (click)="refresh()" [disabled]="data().syncing" aria-label="Sync now" title="Sync now"><span aria-hidden="true">↻</span></button>
+    </div>
+  </div>
+
+  @if (data().connection === 'offline') {
+    <div class="offline-banner" role="status">
+      <strong>Working offline</strong><span>Saved notes stay on this device and sync when the app reconnects.</span>
+    </div>
+  }
+  @if (data().error || actionError()) {
+    <p class="error-banner" role="alert">{{ actionError() || data().error }}</p>
+  }
+  @if (data().legacyReview) {
+    <div class="offline-banner legacy-review">
+      <div><strong>Confirm the original office</strong><p>This device has work saved before offices were identified. Check that the launcher opened the database where these notes were written.</p>
+        @if (data().legacyOfficeId) { <p>Connected office ID <code>{{ data().legacyOfficeId }}</code></p> }
+      </div>
+      <button type="button" class="secondary-button" [disabled]="busy() || data().connection !== 'online'" (click)="adoptLegacy()">Confirm original office and send</button>
+    </div>
+  }
+  <p class="feedback" role="status">{{ message() }}</p>
+  <div class="metrics" role="group" aria-label="Filter work orders by status">
+    @for (tab of filters(); track tab.key) {
+      <button class="metric" type="button" [class]="'metric metric-' + tab.key" [attr.aria-pressed]="filter() === tab.key"
+        (click)="filter.set(tab.key)" [attr.aria-label]="tab.label + ', ' + tab.count + ' orders'">
+        <span class="metric-label"><i class="metric-symbol" aria-hidden="true"></i>{{ tab.label }}</span>
+        <span class="metric-value">{{ tab.count }}</span>
+      </button>
+    }
+  </div>
+
+  <div class="board-layout">
+    <aside class="queue panel" aria-labelledby="queue-title" id="work-queue">
+      <div class="queue-tools">
+        <div class="section-heading"><h2 id="queue-title">Work queue</h2><span class="count">{{ visible().length }}</span></div>
+        <label class="search">
+          <i class="magnifier" aria-hidden="true"></i><span class="sr-only">Search work orders</span>
+          <input type="search" #search [value]="query()" (input)="query.set(search.value)" placeholder="Search orders" autocomplete="off">
+        </label>
+      </div>
+      <ul class="ticket-list">
+        @for (order of visible(); track order.id) {
+          <li><button type="button" class="ticket" [class.current]="selected()?.id === order.id" [attr.aria-current]="selected()?.id === order.id ? 'true' : null" (click)="choose(order)">
+            <span class="ticket-top"><span class="ticket-id">{{ order.id }}</span><span class="priority" [attr.data-priority]="order.priority"><i></i>{{ order.priority }} priority</span></span>
+            <strong>{{ order.title }}</strong>
+            <span class="ticket-site">{{ order.site }}</span>
+            <span class="ticket-state" [attr.data-state]="stage(order)"><i></i>{{ stageLabel(order) }}</span>
+          </button></li>
+        }
+      </ul>
+      @if (!visible().length) {
+        <div class="queue-empty">
+          @if (!data().ready && !data().orders.length) { <p>Loading work orders…</p> }
+          @else { <p>No work orders in this view.</p> }
+          @if (query() || filter() !== 'all') {
+            <button class="text-button" (click)="query.set(''); filter.set('all')">Clear filters</button>
+          }
+        </div>
+      }
+    </aside>
+
+    <section class="record panel" id="work-order" tabindex="-1" aria-label="Selected work order">
+      @if (selected(); as order) {
+        <header class="record-head">
+          <div class="record-meta"><span class="record-number">{{ order.id }}</span><span class="priority" [attr.data-priority]="order.priority"><i></i>{{ order.priority }} priority</span></div>
+          <h2>{{ order.title }}</h2>
+          <p class="record-site"><i class="pin" aria-hidden="true"></i>{{ order.site }}<span class="sep">/</span>{{ order.area }}</p>
+        </header>
+        <div class="record-content">
+          <dl class="facts">
+            <div><dt>Asset</dt><dd>{{ order.asset }}</dd></div>
+            <div><dt>Assigned to</dt><dd>{{ order.assignee }}</dd></div>
+            <div><dt>Status</dt><dd><span class="ticket-state" [attr.data-state]="stage(order)"><i></i>{{ stageLabel(order) }}</span></dd></div>
+          </dl>
+          <div class="brief"><h3>Job brief</h3><p>{{ order.description }}</p></div>
+          @if (view() === 'technician' && canComplete(order)) {
+            <form class="completion" (submit)="$event.preventDefault(); saveCompletion(order)">
+              <label for="completion-note">Completion note</label>
+              <textarea id="completion-note" name="completionNote" #note rows="3"
+                [attr.aria-describedby]="noteLength() > 1800 ? 'draft-hint note-count' : 'draft-hint'" [attr.aria-invalid]="noteLength() > 2000" [readOnly]="busy()"
+                [value]="draftText(order)" (input)="editNote(order, note.value)" placeholder="What did you inspect or repair?" required></textarea>
+              @if (noteLength() > 1800) {
+                <p class="note-count" [class.over-limit]="noteLength() > 2000" id="note-count">{{ noteLength() }} / 2,000 characters{{ noteLength() > 2000 ? ' · Shorten the note before saving.' : '' }}</p>
+              }
+              <div class="form-actions">
+                <span id="draft-hint" [class.inline-error]="draftStorageError()">{{ draftStorageError() ? 'Draft storage unavailable. Save the completion before closing.' : draftText(order) ? 'Draft saved on this device.' : 'Drafts stay on this device until you save the completion.' }}</span>
+                <button class="primary-button" [disabled]="noteLength() < 1 || noteLength() > 2000 || busy()" type="submit">Save completion<span aria-hidden="true">↗</span></button>
+              </div>
+            </form>
+          }
+          @if (view() === 'technician' && stage(order) === 'review' && !notes(order).length) {
+            <p class="assignment-hint">Dispatch is reviewing a previous completion for this order.</p>
+          }
+          @if (view() === 'dispatcher' && order.status === 'assigned' && !data().legacyReview) {
+            <form class="assignment" (submit)="$event.preventDefault(); reassign(order)">
+              <label for="assignee">Assigned technician</label>
+              <div class="assignment-controls">
+                <select id="assignee" #assignee [disabled]="busy() || data().connection !== 'online'" (change)="setAssignment(order, assignee.value)">
+                  @for (name of data().technicians; track name) {
+                    <option [value]="name" [selected]="name === assigneeChoice(order)">{{ name }}</option>
+                  }
+                </select>
+                <button type="submit" class="primary-button" [disabled]="data().connection !== 'online' || assigneeChoice(order) === order.assignee || busy()">Reassign<span aria-hidden="true">↗</span></button>
+              </div>
+              @if (data().connection !== 'online') { <p class="assignment-hint">Reconnect to change the assigned technician.</p> }
+            </form>
+          }
+          <div class="activity">
+            <h3>Work log <span>{{ notes(order).length + pending(order).length }}</span></h3>
+            @if (!notes(order).length && !pending(order).length) { <p class="empty-log">{{ view() === 'dispatcher' ? 'No field notes yet.' : 'You have no field notes on this order.' }}</p> }
+            <ol class="events">
+              @for (entry of pending(order); track entry.operation_id) {
+                <li class="event pending-event">
+                  <div class="event-top"><strong>{{ entry.author }}</strong><span class="event-state">{{ entry.error ? 'Sync needs attention' : 'Waiting to sync' }}</span></div>
+                  <p>{{ entry.note }}</p>
+                  <small>Saved on device · <time [attr.datetime]="entry.queued_at">{{ entry.queued_at | date:'medium' }}</time></small>
+                  @if (entry.error) { <p class="inline-error">{{ entry.error }}</p> }
+                </li>
+              }
+              @for (entry of notes(order); track entry.operation_id) {
+                <li class="event" [class.conflict-event]="entry.state === 'conflict'">
+                  <div class="event-top"><strong>{{ entry.author }}</strong><span class="event-state">{{ noteLabels[entry.state] }}</span></div>
+                  <p>{{ entry.text }}</p>
+                  <small>Received by office · <time [attr.datetime]="entry.created_at">{{ entry.created_at | date:'medium' }}</time></small>
+                  @if (entry.state === 'conflict') {
+                    <div class="review">
+                      <strong>Changes need review</strong>
+                      <p>The order changed before this note reached dispatch. The current assignee is {{ order.assignee }}.</p>
+                      @if (view() === 'dispatcher' && !data().legacyReview) {
+                        <div class="review-actions">
+                          <button class="secondary-button" (click)="resolve(order, entry.operation_id, 'keep')" [disabled]="busy() || data().connection !== 'online'">{{ order.status === 'completed' ? 'Keep current status' : 'Keep assignment' }}</button>
+                          <button class="primary-button" (click)="resolve(order, entry.operation_id, 'accept')" [disabled]="busy() || data().connection !== 'online'">Accept completion</button>
+                        </div>
+                      }
+                    </div>
+                  }
+                </li>
+              }
+            </ol>
+          </div>
+        </div>
+      } @else {
+        <div class="empty-detail"><h2>{{ data().ready ? 'No order selected' : 'Opening workspace…' }}</h2>
+          @if (data().ready) { <p>Choose an order from the work queue to see its details.</p> }
+        </div>
+      }
+    </section>
+  </div>
+</main>

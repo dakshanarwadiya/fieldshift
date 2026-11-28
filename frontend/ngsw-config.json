@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.html",
+  "assetGroups": [{
+    "name": "fieldshift-app",
+    "installMode": "prefetch",
+    "resources": {
+      "files": ["/index.html", "/*.js", "/*.css", "/manifest.webmanifest", "/assets/**"]
+    }
+  }],
+  "navigationUrls": ["/**", "!/**/*.*", "!/api", "!/api/**"]
+}
